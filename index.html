@@ -11,11 +11,14 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{
-  --pizarra:#1F2937;--pizarra-suave:#4B5563;--fondo:#F5F7FA;--superficie:#EEF1F4;--borde:#E3E7ED;--blanco:#FFFFFF;
+  /* Paleta accesible (Okabe-Ito), la misma de la app */
+  --pizarra:#14213D;--pizarra-suave:#4B5563;--fondo:#F5F7FA;--superficie:#EEF1F4;--borde:#E3E7ED;--blanco:#FFFFFF;
   --manteca:#FFE58F;
-  --calle:#F2C230;--calle-fondo:#FFE58F;--calle-texto:#4A3A00;
-  --busca:#E5534B;--busca-fondo:#FFB4B0;--busca-texto:#6B1512;
-  --casa:#2E9E6B;--casa-fondo:#BDEBD3;--casa-texto:#0E4A2F;
+  --busca:#D55E00;--busca-fondo:#FBE8DA;--busca-texto:#A34500;--busca-boton:#B34E00;
+  --calle:#E69F00;--calle-fondo:#FDF1D4;--calle-texto:#7A5200;
+  --adop:#56B4E9;--adop-fondo:#E2F3FC;--adop-texto:#1A6A94;--adop-boton:#0072B2;
+  --casa:#009E73;--casa-fondo:#D9F2EA;--casa-texto:#006B4E;
+  --whatsapp:#25D366;
   --oculto-fondo:#E3E7ED;--oculto-texto:#3D4653;--error:#C0362F;
 }
 *{box-sizing:border-box}
@@ -29,12 +32,10 @@ button{cursor:pointer}
 .barra{position:fixed;top:12px;left:12px;right:12px;z-index:500;display:flex;gap:12px;align-items:center;max-width:720px;margin:0 auto}
 .filtros{flex:1;min-width:0;display:flex;gap:6px;padding:6px;background:rgba(255,255,255,.96);border:1px solid var(--borde);border-radius:18px;box-shadow:0 2px 10px rgba(31,41,55,.08);overflow-x:auto;scrollbar-width:none}
 .filtros::-webkit-scrollbar{display:none}
-.filtro{height:40px;padding:0 12px;border:2px solid transparent;border-radius:12px;font-weight:700;font-size:14px;white-space:nowrap}
-.filtro.todas{background:var(--superficie)}
-.filtro.todas.on{background:var(--pizarra);color:#fff}
-.filtro.calle{background:var(--calle-fondo);color:var(--calle-texto)}
-.filtro.busca{background:var(--busca-fondo);color:var(--busca-texto)}
-.filtro.calle.on,.filtro.busca.on{border-color:var(--pizarra)}
+.filtro{height:40px;padding:0 13px;border:1px solid var(--borde);border-radius:999px;background:#fff;font-weight:700;font-size:14px;white-space:nowrap;display:inline-flex;align-items:center;gap:7px}
+.filtro.on{background:var(--pizarra);border-color:var(--pizarra);color:#fff}
+.filtro i{display:inline-block;width:9px;height:9px;border-radius:50%}
+.filtro svg{width:17px;height:17px}
 .cuadrado{width:48px;height:48px;flex-shrink:0;border-radius:14px;border:1px solid var(--borde);background:#fff;display:grid;place-items:center;box-shadow:0 2px 8px rgba(31,41,55,.10)}
 .cuadrado.oscuro{width:54px;height:54px;border-radius:18px;border:none;background:var(--pizarra);color:#fff;box-shadow:0 6px 16px rgba(31,41,55,.30)}
 .cuadrado svg{width:22px;height:22px}
@@ -55,10 +56,22 @@ button{cursor:pointer}
 .publicar{height:56px;padding:0 22px;border:none;border-radius:16px;background:var(--pizarra);color:#fff;font-weight:700;display:flex;align-items:center;gap:8px;box-shadow:0 8px 20px rgba(31,41,55,.30)}
 .publicar svg{width:20px;height:20px}
 
-/* Marcadores */
-.mk{width:84px;height:84px;border-radius:50%;border:5px solid var(--calle);background:#fff;box-shadow:inset 0 0 0 3px #fff,0 8px 18px rgba(31,41,55,.25);overflow:hidden;cursor:pointer}
-.mk.busca{border-color:var(--busca)}
-.mk img{width:100%;height:100%;object-fit:cover;border-radius:50%;padding:3px;display:block}
+/* Marcadores: Perdido = alfiler, Visto = cuadrado con ojo, Adopción = círculo con corazón */
+.mk{position:relative;width:62px;height:62px;cursor:pointer}
+.mk .forma{position:absolute;inset:0;border:4px solid var(--c);background:var(--c);box-shadow:0 0 0 3px #fff,0 8px 18px rgba(20,33,61,.3);overflow:hidden}
+.mk .forma img{width:100%;height:100%;object-fit:cover;display:block}
+.mk.busca{--c:var(--busca)}.mk.calle{--c:var(--calle)}.mk.adop{--c:var(--adop)}
+.mk.busca .forma{border-radius:50% 50% 50% 6px;transform:rotate(-45deg)}
+.mk.busca .forma img{transform:rotate(45deg) scale(1.45)}
+.mk.calle .forma{border-radius:18px}
+.mk.adop .forma{border-radius:50%}
+.mk .insignia{position:absolute;top:-8px;right:-8px;width:26px;height:26px;border-radius:50%;background:var(--c);border:3px solid #fff;display:grid;place-items:center;z-index:2}
+.mk .insignia svg{width:14px;height:14px}
+.mk .halo{position:absolute;left:50%;top:50%;width:104px;height:104px;margin:-52px 0 0 -52px;border-radius:50%;background:var(--c);opacity:.22;z-index:-1}
+.mk .nuevo{position:absolute;left:50%;top:-24px;transform:translateX(-50%);background:var(--pizarra);color:#fff;font-size:10px;font-weight:800;letter-spacing:.05em;padding:2px 7px;border-radius:999px;white-space:nowrap;z-index:3}
+.vet{width:42px;height:42px;border-radius:13px;background:var(--casa);border:3px solid #fff;box-shadow:0 6px 14px rgba(20,33,61,.3);display:grid;place-items:center;cursor:pointer}
+.vet.guardia{border-color:var(--pizarra)}
+.vet svg{width:22px;height:22px}
 .yo{width:22px;height:22px;border-radius:50%;background:#4C8DF6;border:4px solid #fff;box-shadow:0 0 0 10px rgba(76,141,246,.2)}
 
 /* Ventanas */
@@ -74,6 +87,8 @@ button{cursor:pointer}
 .et-calle{background:var(--calle-fondo);color:var(--calle-texto)}
 .et-busca{background:var(--busca-fondo);color:var(--busca-texto)}
 .et-casa{background:var(--casa-fondo);color:var(--casa-texto)}
+.et-adop{background:var(--adop-fondo);color:var(--adop-texto)}
+.et-nuevo{background:var(--pizarra);color:#fff;margin-left:6px}
 .et-oculto{background:var(--oculto-fondo);color:var(--oculto-texto)}
 .foto-grande{width:100%;height:280px;object-fit:cover;border-radius:14px;background:var(--superficie);display:block}
 .miniaturas{display:flex;gap:8px;margin-top:8px}
@@ -83,6 +98,20 @@ button{cursor:pointer}
 .boton{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;border-radius:14px;border:none;background:var(--pizarra);color:#fff;font-weight:700;margin-top:8px;text-decoration:none;padding:0 16px}
 .boton.claro{background:#fff;color:var(--pizarra);border:1px solid #C9D0DA}
 .boton.verde{background:var(--casa-fondo);color:var(--casa-texto)}
+.boton.cat-busca{background:var(--busca-boton);color:#fff}
+.boton.cat-calle{background:var(--calle);color:var(--pizarra)}
+.boton.cat-adop{background:var(--adop-boton);color:#fff}
+.boton.celeste{background:var(--adop);color:var(--pizarra)}
+.boton.whatsapp{background:var(--whatsapp);color:#0B2E1A;gap:8px}
+.boton.whatsapp svg{width:20px;height:20px}
+.grilla{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.grilla div{background:var(--superficie);border-radius:12px;padding:8px 10px}
+.grilla small{display:block;color:var(--pizarra-suave);font-size:12px;font-weight:700}
+.grilla b{font-size:15px}
+.salud{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-weight:700;font-size:14px}
+.salud span::before{content:"✓ ";color:var(--casa)}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.tags span{background:var(--superficie);border-radius:8px;padding:3px 9px;font-size:13px;font-weight:700}
 .boton.amarillo{background:var(--calle-fondo);color:var(--calle-texto)}
 .boton.rojo{background:var(--busca-fondo);color:var(--busca-texto)}
 .boton:disabled{opacity:.45;cursor:default}
@@ -94,7 +123,9 @@ button{cursor:pointer}
 label.titulo{display:block;font-weight:700;font-size:14px;margin:16px 0 6px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{height:40px;padding:0 14px;border-radius:12px;border:1px solid #C9D0DA;background:#fff;font-weight:600}
-.chip.on{background:var(--manteca);border-color:var(--manteca);color:#4A3A00}
+.chip.on{background:var(--pizarra);border-color:var(--pizarra);color:#fff}
+.grupo{font-weight:800;font-size:14px;margin:16px 0 6px}
+.pie-filtros{position:sticky;bottom:-18px;background:#fff;display:flex;gap:10px;padding:12px 0 4px;margin-top:12px}
 input[type=text],input[type=tel],input[type=search],textarea{width:100%;padding:12px 14px;border:1px solid #C9D0DA;border-radius:12px;background:#fff}
 textarea{min-height:84px;resize:vertical}
 .ayuda{font-size:13px;color:var(--pizarra-suave);margin:4px 2px 0}
@@ -134,9 +165,12 @@ textarea{min-height:84px;resize:vertical}
 <!-- Barra superior -->
 <div class="barra">
   <div class="filtros" role="group" aria-label="Filtros">
-    <button class="filtro todas on" data-filtro="">Todas</button>
-    <button class="filtro calle" data-filtro="calle">En la calle</button>
-    <button class="filtro busca" data-filtro="buscada">Se busca</button>
+    <button class="filtro" id="botonFiltros"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span id="textoFiltros">Filtros</span></button>
+    <button class="filtro on" data-filtro="">Todos</button>
+    <button class="filtro" data-filtro="buscada"><i style="background:var(--busca)"></i>Perdidos</button>
+    <button class="filtro" data-filtro="calle"><i style="background:var(--calle)"></i>Vistos</button>
+    <button class="filtro" data-filtro="adopcion"><i style="background:var(--adop)"></i>Adopción</button>
+    <button class="filtro on" id="filtroVet"><i style="background:var(--casa)"></i>Veterinarias</button>
   </div>
   <button class="cuadrado oscuro" id="botonMenu" aria-label="Menú" aria-expanded="false">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h16"/></svg>
@@ -229,21 +263,37 @@ const especie = (r) => r.especie === "gato" ? "Gato" : r.especie === "otro" ? (m
 const ETIQUETAS = { marron: "Marrón", canela: "Canela / dorado", manchas: "Con manchas", ropa: "Ropita / abrigo",
   pelo_largo: "Pelo largo", cola_corta: "Cola corta", oreja_marcada: "Oreja marcada", ojos_distintos: "Ojos de distinto color" };
 const etiquetaTexto = (v) => ETIQUETAS[v] || mayus(v);
+const COLORES = [["negro","Negro"],["blanco","Blanco"],["marron","Marrón"],["canela","Canela / dorado"],["gris","Gris"],["atigrado","Atigrado"],["tricolor","Tricolor"],["manchas","Con manchas"]];
+const SENAS = [["collar","Collar"],["chapita","Chapita"],["ropa","Ropita / abrigo"],["pelo_largo","Pelo largo"],["cola_corta","Cola corta"],["oreja_marcada","Oreja marcada"],["ojos_distintos","Ojos de distinto color"],["cicatriz","Cicatriz"],["renguea","Renguea"],["herido","Herido"],["manso","Manso"],["asustado","Asustado"]];
+const ICONO = {
+  ojo: `<svg viewBox="0 0 24 24" fill="none" stroke="#14213D" stroke-width="2.6"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.6" fill="#14213D"/></svg>`,
+  corazon: `<svg viewBox="0 0 24 24" fill="#fff"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.2 3 4.5 6.6 4.5c2.1 0 3.6 1.2 5.4 3.2 1.8-2 3.3-3.2 5.4-3.2 3.6 0 5.7 3.7 4.2 7.2C19.5 16.4 12 21 12 21z"/></svg>`,
+  huella: `<svg viewBox="0 0 24 24" fill="#fff"><circle cx="7" cy="9" r="2.2"/><circle cx="17" cy="9" r="2.2"/><circle cx="10" cy="5" r="2.1"/><circle cx="14" cy="5" r="2.1"/><path d="M12 11c-3 0-6 4.5-6 6.7C6 19.6 7.6 20 9 20c1.2 0 1.8-.6 3-.6s1.8.6 3 .6c1.4 0 3-.4 3-2.3C18 15.5 15 11 12 11z"/></svg>`,
+  cruz: `<svg viewBox="0 0 24 24" fill="#fff"><path d="M9.5 3h5v6.5H21v5h-6.5V21h-5v-6.5H3v-5h6.5z"/></svg>`,
+  whatsapp: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2c0 1.3.9 2.5 1 2.7.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.6-.3z"/></svg>`
+};
 const linkAviso = (r) => `https://ematronic.github.io/mascotas-perdidas/?aviso=${r.id}`;
+const esNuevo = (r) => r.estado === "activo" && Date.now() - new Date(r.creado_en).getTime() < 24 * 3600 * 1000;
+const clase = (r) => r.tipo === "buscada" ? "busca" : r.tipo === "adopcion" ? "adop" : "calle";
 function etiqueta(r) {
   if (r.estado === "oculto") return ["Oculta por denuncias", "et-oculto"];
   if (r.estado === "en_casa") return ["Volvió a casa", "et-casa"];
-  if (r.tipo === "buscada") return ["Se busca", "et-busca"];
-  return ["En la calle", "et-calle"];
+  if (r.estado === "adoptado") return ["Encontró hogar", "et-casa"];
+  if (r.tipo === "buscada") return ["Perdido", "et-busca"];
+  if (r.tipo === "adopcion") return ["En adopción", "et-adop"];
+  return [r.lo_tiene === true ? "Visto · lo tienen consigo" : "Visto", "et-calle"];
 }
 function titulo(r) {
   if (r.estado === "en_casa") return r.nombre ? `¡${r.nombre} volvió a casa!` : `¡${especie(r)} de vuelta en casa!`;
-  if (r.tipo === "buscada") return r.nombre ? `Se busca: ${r.nombre}` : `Se busca ${especie(r).toLowerCase()}`;
-  return `${especie(r)} en la calle`;
+  if (r.estado === "adoptado") return r.nombre ? `¡${r.nombre} encontró hogar!` : `¡${especie(r)} adoptado!`;
+  if (r.tipo === "buscada") return r.nombre || `${especie(r)} perdido`;
+  if (r.tipo === "adopcion") return r.nombre || `${especie(r)} en adopción`;
+  return `${especie(r)} visto`;
 }
 function subtitulo(r) {
-  const cuando = haceCuanto(r.estado === "en_casa" ? (r.recuperado_en || r.creado_en) : r.creado_en);
-  const verbo = r.estado === "en_casa" ? "Volvió" : r.tipo === "buscada" ? "Se perdió" : "Visto";
+  const fin = r.estado === "en_casa" || r.estado === "adoptado";
+  const cuando = haceCuanto(fin ? (r.recuperado_en || r.creado_en) : r.creado_en);
+  const verbo = r.estado === "en_casa" ? "Volvió" : r.estado === "adoptado" ? "Adoptado" : r.tipo === "buscada" ? "Se perdió" : r.tipo === "adopcion" ? "Publicado" : "Visto";
   const donde = r.localidad ? ` en ${r.localidad}` : "";
   return `${verbo} ${cuando}${donde}`;
 }
@@ -314,29 +364,143 @@ const capa = L.layerGroup().addTo(mapa);
 let marcaYo = null;
 let miPunto = null;
 
+let filtros = { especies: [], colores: [], senas: [], tamanos: [], sexo: null, km: null, dias: null };
+let veterinarias = [];
+let verVets = true;
+const capaVets = L.layerGroup().addTo(mapa);
+const cantidadFiltros = () => ["especies", "colores", "senas", "tamanos"].filter(k => filtros[k].length).length
+  + ["sexo", "km", "dias"].filter(k => filtros[k] != null).length;
+
+function cumpleFiltros(r, f = filtros) {
+  if (f.especies.length && !f.especies.includes(r.especie)) return false;
+  if (f.colores.length) {
+    const propios = (r.colores || []).map(normalizar);
+    const texto = normalizar(r.color || "");
+    const ok = f.colores.some(c => propios.includes(c) || (texto && (texto.includes(c)
+      || texto.includes(normalizar(COLORES.find(x => x[0] === c)?.[1] || c)))));
+    if (!ok) return false;
+  }
+  if (f.senas.length && !(r.senas || []).some(x => f.senas.includes(x))) return false;
+  if (f.tamanos.length && !f.tamanos.includes(r.tamano)) return false;
+  if (f.sexo && r.sexo !== f.sexo) return false;
+  if (f.km && miPunto && mapa.distance(miPunto, [r.lat, r.lng]) > f.km * 1000) return false;
+  if (f.dias) {
+    const edad = Date.now() - new Date(r.creado_en).getTime();
+    if (edad < 0 || edad > f.dias * 864e5) return false;
+  }
+  return true;
+}
+const visibles = (f = filtros) => reportes.filter(r => (!filtro || r.tipo === filtro) && cumpleFiltros(r, f));
+
+function iconoReporte(r) {
+  const c = clase(r);
+  const foto = fotoSegura(r.foto_url);
+  const nuevo = esNuevo(r);
+  const insignia = c === "calle" ? ICONO.ojo : c === "adop" ? ICONO.corazon : "";
+  return L.divIcon({
+    className: "",
+    html: `<div class="mk ${c}">${nuevo ? `<div class="halo"></div><span class="nuevo">NUEVO</span>` : ""}`
+      + `<div class="forma">${foto ? `<img src="${esc(foto)}" alt="" loading="lazy">` : ""}</div>`
+      + (insignia ? `<span class="insignia">${insignia}</span>` : "") + `</div>`,
+    iconSize: [62, 62],
+    // El alfiler apunta con su punta (abajo); el resto se centra.
+    iconAnchor: c === "busca" ? [31, 75] : [31, 31]
+  });
+}
+
 function dibujar() {
   capa.clearLayers();
-  for (const r of reportes) {
-    if (filtro && r.tipo !== filtro) continue;
-    const foto = fotoSegura(r.foto_url);
-    const icono = L.divIcon({
-      className: "",
-      html: `<div class="mk ${r.tipo === "buscada" ? "busca" : ""}">${foto ? `<img src="${esc(foto)}" alt="" loading="lazy">` : ""}</div>`,
-      iconSize: [84, 84],
-      iconAnchor: [42, 42]
-    });
-    L.marker([r.lat, r.lng], { icon: icono, keyboard: true, title: titulo(r) })
+  const lista = visibles();
+  // Los nuevos arriba de todo.
+  for (const r of lista) {
+    L.marker([r.lat, r.lng], { icon: iconoReporte(r), keyboard: true, title: titulo(r), zIndexOffset: esNuevo(r) ? 1000 : 0 })
       .on("click", () => abrirDetalle(r))
       .addTo(capa);
+  }
+  const n = cantidadFiltros();
+  $("#textoFiltros").textContent = n ? `Filtros (${n})` : "Filtros";
+  $("#botonFiltros").classList.toggle("on", n > 0);
+  dibujarVets();
+}
+
+function dibujarVets() {
+  capaVets.clearLayers();
+  $("#filtroVet").classList.toggle("on", verVets);
+  if (!verVets) return;
+  for (const v of veterinarias) {
+    const icono = L.divIcon({ className: "", html: `<div class="vet ${v.guardia_24h ? "guardia" : ""}">${ICONO.cruz}</div>`, iconSize: [42, 42], iconAnchor: [21, 21] });
+    L.marker([v.lat, v.lng], { icon: icono, keyboard: true, title: v.nombre, zIndexOffset: -500 })
+      .on("click", () => abrirVeterinaria(v)).addTo(capaVets);
   }
 }
 
 async function cargar() {
-  const { data, error } = await sb.from("reportes").select("*")
-    .eq("estado", "activo").order("creado_en", { ascending: false }).limit(500);
-  if (error) { avisar("No se pudieron cargar las publicaciones"); return; }
-  reportes = data;
+  const [rep, vets] = await Promise.all([
+    sb.from("reportes").select("*").eq("estado", "activo").order("creado_en", { ascending: false }).limit(500),
+    sb.from("veterinarias").select("*").eq("estado", "aprobada").limit(500)
+  ]);
+  if (rep.error) { avisar("No se pudieron cargar las publicaciones"); return; }
+  reportes = rep.data;
+  veterinarias = vets.error ? [] : vets.data;
   dibujar();
+}
+
+function abrirVeterinaria(v) {
+  const insignia = v.guardia_24h ? "24 H" : v.urgencias ? "URGENCIAS" : "";
+  const tel = (v.telefono || "").replace(/[^\d+]/g, "");
+  abrirModal(`
+    <div class="cabecera"><span><span class="etiqueta et-casa">Veterinaria</span>${insignia ? `<span class="etiqueta et-nuevo">${insignia}</span>` : ""}</span>${botonCerrar}</div>
+    <h2>${esc(v.nombre)}</h2>
+    <p class="sub">${esc(v.direccion || "")}${v.localidad ? " · " + esc(v.localidad) : ""}</p>
+    ${v.horario ? `<p class="dato" style="margin-top:10px"><b>Horario:</b> ${esc(v.horario)}</p>` : ""}
+    ${tel ? `<a class="boton" href="tel:${esc(tel)}">Llamar</a>` : ""}
+    ${v.whatsapp ? `<a class="boton whatsapp" target="_blank" rel="noopener" href="https://wa.me/${numeroWhatsApp(v.whatsapp)}">${ICONO.whatsapp}WhatsApp</a>` : ""}
+    <a class="boton claro" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lng}">Cómo llegar</a>
+    <p class="ayuda">Los datos los carga la comunidad. Llamá antes de ir.</p>`);
+}
+
+function abrirFiltros() {
+  const f = JSON.parse(JSON.stringify(filtros));
+  const multi = (clave, op) => op.map(([v, t]) => `<button class="chip ${f[clave].includes(v) ? "on" : ""}" data-m="${clave}" data-v="${v}">${esc(t)}</button>`).join("");
+  const una = (clave, op) => op.map(([v, t]) => `<button class="chip ${f[clave] === v ? "on" : ""}" data-u="${clave}" data-v="${v}">${esc(t)}</button>`).join("");
+  abrirModal(`
+    <div class="cabecera"><h2>Filtros</h2>${botonCerrar}</div>
+    <p class="sub">Combiná todo lo que sepas para encontrarlo más rápido.</p>
+    <div class="grupo">Animal</div><div class="chips">${multi("especies", [["perro","Perro"],["gato","Gato"],["otro","Otro"]])}</div>
+    <div class="grupo">Color</div><div class="chips">${multi("colores", COLORES)}</div>
+    <div class="grupo">Señas particulares</div><div class="chips">${multi("senas", SENAS)}</div>
+    <div class="grupo">Tamaño</div><div class="chips">${multi("tamanos", [["chico","Chico"],["mediano","Mediano"],["grande","Grande"]])}</div>
+    <div class="grupo">Sexo</div><div class="chips">${una("sexo", [["macho","Macho"],["hembra","Hembra"]])}</div>
+    <div class="grupo">${miPunto ? "Distancia desde vos" : "Distancia (activá tu ubicación)"}</div><div class="chips">${una("km", [[1,"1 km"],[5,"5 km"],[15,"15 km"],[50,"50 km"]])}</div>
+    <div class="grupo">Publicado</div><div class="chips">${una("dias", [[1,"Últimas 24 h"],[7,"Última semana"],[30,"Último mes"]])}</div>
+    <div class="pie-filtros"><button class="boton claro" id="limpiarFiltros" style="margin:0">Limpiar</button><button class="boton" id="verFiltros" style="margin:0"></button></div>`);
+  const m = $("#modal");
+  const contar = () => {
+    const n = visibles(f).length;
+    $("#verFiltros").textContent = n === 1 ? "Ver 1 aviso" : `Ver ${n} avisos`;
+  };
+  m.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-v]"); if (!b) return;
+    const raw = b.dataset.v, v = /^\d+$/.test(raw) ? +raw : raw;
+    if (b.dataset.m) {
+      const k = b.dataset.m;
+      f[k] = f[k].includes(v) ? f[k].filter(x => x !== v) : [...f[k], v];
+      b.classList.toggle("on");
+    } else {
+      const k = b.dataset.u;
+      f[k] = f[k] === v ? null : v;
+      m.querySelectorAll(`[data-u="${k}"]`).forEach(x => x.classList.toggle("on", x === b && f[k] != null));
+      if (k === "km" && f.km && !miPunto) ubicarme(false);
+    }
+    contar();
+  });
+  $("#limpiarFiltros").addEventListener("click", () => {
+    f.especies = []; f.colores = []; f.senas = []; f.tamanos = []; f.sexo = f.km = f.dias = null;
+    m.querySelectorAll(".chip.on").forEach(x => x.classList.remove("on"));
+    contar();
+  });
+  $("#verFiltros").addEventListener("click", () => { filtros = f; cerrarModal(); dibujar(); });
+  contar();
 }
 
 let circuloPrecision = null;
@@ -400,33 +564,38 @@ $("#modal").addEventListener("click", (e) => { if (e.target.closest("[data-cerra
 // ===================== Ficha =====================
 function abrirDetalle(r, desdeLista = false) {
   const fotos = fotosDe(r);
-  const [txt, clase] = etiqueta(r);
+  const [txt, claseEt] = etiqueta(r);
+  const c = clase(r);
   const esMio = usuario && r.usuario_id === usuario.id;
   const activo = r.estado === "activo";
-  const wa = r.contacto && activo
-    ? `<a class="boton" target="_blank" rel="noopener" href="https://wa.me/${numeroWhatsApp(r.contacto)}?text=${encodeURIComponent("Hola, te escribo por la publicación de Mascotas Perdidas: " + titulo(r))}">Escribir por WhatsApp</a>` : "";
+  const accion = r.tipo === "buscada" ? "Tengo información" : r.tipo === "adopcion" ? "Quiero adoptar" : "Contactar";
+  const saludo = r.tipo === "adopcion" ? "Hola, me interesa adoptar" : "Hola, te escribo por la publicación de Mascotas Perdidas";
+  const wa = r.contacto && activo && !esMio
+    ? `<a class="boton cat-${c}" target="_blank" rel="noopener" href="https://wa.me/${numeroWhatsApp(r.contacto)}?text=${encodeURIComponent(saludo + ": " + titulo(r) + "\n" + linkAviso(r))}">${accion}</a>` : "";
+  const datos = [["Especie", especie(r)], ["Sexo", mayus(r.sexo)], ["Tamaño", mayus(r.tamano)], ["Edad", r.edad], ["Raza", r.especie === "otro" ? null : r.raza],
+    ["Color", (r.colores && r.colores.length) ? r.colores.map(etiquetaTexto).join(", ") : r.color]].filter(d => d[1]);
+  const salud = [["castrado", r.sexo === "hembra" ? "Castrada" : "Castrado"], ["vacunado", r.sexo === "hembra" ? "Vacunada" : "Vacunado"], ["desparasitado", r.sexo === "hembra" ? "Desparasitada" : "Desparasitado"]]
+    .filter(([k]) => r[k] === true).map(([, t]) => `<span>${t}</span>`).join("");
+  const compartir = r.tipo === "adopcion" ? "Busca hogar. Mirá el aviso y ayudá compartiendo:" : "¿Lo viste? Mirá el aviso y ayudá compartiendo:";
   abrirModal(`
-    <div class="cabecera"><span class="etiqueta ${clase}">${esc(txt)}</span>${botonCerrar}</div>
+    <div class="cabecera"><span><span class="etiqueta ${claseEt}">${esc(txt)}</span>${esNuevo(r) ? `<span class="etiqueta et-nuevo">Nuevo</span>` : ""}</span>${botonCerrar}</div>
     ${fotos.length ? `<img class="foto-grande" id="fotoGrande" src="${esc(fotos[0])}" alt="Foto de la mascota">` : ""}
     ${fotos.length > 1 ? `<div class="miniaturas">${fotos.map((f, i) => `<img src="${esc(f)}" data-foto="${i}" class="${i === 0 ? "on" : ""}" alt="Foto ${i + 1}">`).join("")}</div>` : ""}
     <h2>${esc(titulo(r))}</h2>
     <p class="sub">${esc(subtitulo(r))}</p>
-    <div style="margin-top:10px">
-      <p class="dato"><b>Especie:</b> ${esc(especie(r))}</p>
-      ${r.tamano ? `<p class="dato"><b>Tamaño:</b> ${esc(mayus(r.tamano))}</p>` : ""}
-      ${(r.colores && r.colores.length) ? `<p class="dato"><b>Color:</b> ${esc(r.colores.map(etiquetaTexto).join(", "))}</p>`
-        : r.color ? `<p class="dato"><b>Color:</b> ${esc(r.color)}</p>` : ""}
-      ${(r.senas && r.senas.length) ? `<p class="dato"><b>Señas:</b> ${esc(r.senas.map(etiquetaTexto).join(", "))}</p>` : ""}
-      ${r.descripcion ? `<p class="dato"><b>${r.tipo === "buscada" ? "Señas" : "Detalles"}:</b> ${esc(r.descripcion)}</p>` : ""}
-      ${r.tipo === "buscada" && activo ? `<p class="ayuda">La ubicación en el mapa es aproximada.</p>` : ""}
-      ${r.estado === "oculto" ? `<p class="error">Esta publicación fue ocultada porque recibió varias denuncias.</p>` : ""}
-    </div>
+    ${datos.length ? `<div class="grilla">${datos.map(([k, v]) => `<div><small>${k}</small><b>${esc(v)}</b></div>`).join("")}</div>` : ""}
+    ${salud ? `<div class="salud">${salud}</div>` : ""}
+    ${(r.senas && r.senas.length) ? `<div class="grupo">Señas</div><div class="tags">${r.senas.map(x => `<span>${esc(etiquetaTexto(x))}</span>`).join("")}</div>` : ""}
+    ${r.descripcion ? `<div class="grupo">${r.tipo === "adopcion" ? "Sobre su carácter" : "Detalles"}</div><p class="dato">${esc(r.descripcion)}</p>` : ""}
+    ${r.tipo === "buscada" && activo ? `<p class="ayuda">La ubicación en el mapa es aproximada.</p>` : ""}
+    ${r.estado === "oculto" ? `<p class="error">Esta publicación fue ocultada porque recibió varias denuncias.</p>` : ""}
+    <div style="margin-top:10px"></div>
     ${wa}
-    ${activo ? `<a class="boton claro" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(titulo(r) + (r.localidad ? " · " + r.localidad : "") + "\n¿Lo viste? Mirá el aviso y ayudá compartiendo:\n" + linkAviso(r))}">Compartir por WhatsApp</a>` : ""}
+    ${activo ? `<a class="boton whatsapp" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(titulo(r) + (r.localidad ? " · " + r.localidad : "") + "\n" + compartir + "\n" + linkAviso(r))}">${ICONO.whatsapp}Compartir por WhatsApp</a>` : ""}
     ${activo && desdeLista ? `<button class="boton claro" data-ver-mapa>Ver en el mapa</button>` : ""}
-    ${activo ? `<a class="boton claro" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${r.lat},${r.lng}">Cómo llegar</a>` : ""}
+    ${activo && r.tipo !== "adopcion" ? `<a class="boton claro" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${r.lat},${r.lng}">Cómo llegar</a>` : ""}
     ${esMio ? `<h3 style="margin:18px 0 0;font-size:15px">Tu publicación</h3>
-      ${activo ? `<button class="boton verde" data-en-casa>¡Volvió a casa!</button>` : ""}
+      ${activo ? `<button class="boton celeste" data-en-casa>${r.tipo === "adopcion" ? "¡Encontró hogar!" : "¡Volvió a casa!"}</button>` : ""}
       <button class="boton claro" data-borrar style="color:var(--error)">Borrar publicación</button>` : ""}
     <div class="pie-modal">
       ${!esMio && activo ? `<button class="enlace peligro" data-denunciar>Denunciar</button>` : "<span></span>"}
@@ -439,10 +608,10 @@ function abrirDetalle(r, desdeLista = false) {
     m.querySelectorAll("[data-foto]").forEach(x => x.classList.toggle("on", x === img));
   }));
   m.querySelector("[data-ver-mapa]")?.addEventListener("click", () => {
-    cerrarModal(); ponerFiltro(""); mapa.setView([r.lat, r.lng], 17);
+    cerrarModal(); filtros = { especies: [], colores: [], senas: [], tamanos: [], sexo: null, km: null, dias: null }; ponerFiltro(""); mapa.setView([r.lat, r.lng], 17);
   });
   m.querySelector("[data-en-casa]")?.addEventListener("click", async () => {
-    const { error } = await sb.from("reportes").update({ estado: "en_casa" }).eq("id", r.id);
+    const { error } = await sb.from("reportes").update({ estado: r.tipo === "adopcion" ? "adoptado" : "en_casa" }).eq("id", r.id);
     if (error) return avisar("Error: " + error.message);
     avisar("¡Qué alegría! Gracias por avisar.");
     cerrarModal(); cargar();
@@ -509,7 +678,7 @@ function abrirBuscar() {
       <button class="boton" style="width:auto;margin:0">Buscar</button>
     </form>
     <div class="chips" style="margin-top:10px" id="filtroLista">
-      <button class="chip on" data-f="">Todas</button><button class="chip" data-f="calle">En la calle</button><button class="chip" data-f="buscada">Se busca</button>
+      <button class="chip on" data-f="">Todos</button><button class="chip" data-f="buscada">Perdidos</button><button class="chip" data-f="calle">Vistos</button><button class="chip" data-f="adopcion">Adopción</button>
     </div>
     <div id="resultados"><p class="sub" style="margin-top:16px">Escribí una localidad y tocá Buscar.</p></div>`);
   let lista = [], f = "";
@@ -554,10 +723,10 @@ async function abrirMias() {
 async function abrirEnCasa() {
   abrirModal(`<div class="cabecera"><h2>Volvieron a casa</h2>${botonCerrar}</div><div id="resultados"><p class="sub">Cargando…</p></div>`);
   const { data, count, error } = await sb.from("reportes").select("*", { count: "exact" })
-    .eq("estado", "en_casa").order("recuperado_en", { ascending: false, nullsFirst: false }).limit(100);
+    .in("estado", ["en_casa", "adoptado"]).order("recuperado_en", { ascending: false, nullsFirst: false }).limit(100);
   if (error) { $("#resultados").innerHTML = `<p class="error">No se pudo cargar.</p>`; return; }
   const total = count ?? data.length;
-  $("#resultados").innerHTML = `<div class="contador"><b>${total}</b>${total === 1 ? "mascota volvió a casa" : "mascotas volvieron a casa"}<br><span style="font-size:14px">gracias a la ayuda de la comunidad</span></div>`
+  $("#resultados").innerHTML = `<div class="contador"><b>${total}</b>${total === 1 ? "mascota volvió a casa o encontró hogar" : "mascotas volvieron a casa o encontraron hogar"}<br><span style="font-size:14px">gracias a la ayuda de la comunidad</span></div>`
     + (data.length ? data.map(fila).join("") : `<p class="sub" style="margin-top:16px">Todavía no hay finales felices. ¡Ojalá pronto!</p>`);
   conectarFilas(data);
 }
@@ -747,10 +916,12 @@ function abrirFormulario(tipo) {
 // ===================== Botones =====================
 function ponerFiltro(f) {
   filtro = f;
-  document.querySelectorAll(".filtro").forEach(b => b.classList.toggle("on", b.dataset.filtro === f));
+  document.querySelectorAll(".filtro[data-filtro]").forEach(b => b.classList.toggle("on", b.dataset.filtro === f));
   dibujar();
 }
-document.querySelectorAll(".filtro").forEach(b => b.addEventListener("click", () => ponerFiltro(b.dataset.filtro)));
+document.querySelectorAll(".filtro[data-filtro]").forEach(b => b.addEventListener("click", () => ponerFiltro(b.dataset.filtro)));
+$("#botonFiltros").addEventListener("click", abrirFiltros);
+$("#filtroVet").addEventListener("click", () => { verVets = !verVets; dibujarVets(); });
 
 const menu = $("#menu");
 $("#botonMenu").addEventListener("click", (e) => {
