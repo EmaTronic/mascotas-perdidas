@@ -354,9 +354,10 @@ async function entrar() {
 // ===================== Mapa =====================
 const mapa = L.map("mapa", { zoomControl: false }).setView([-38.4, -63.6], 4); // Argentina completa
 // Si ya usaste la web, arranca donde dejaste el mapa.
+let habiaVista = false;
 try {
   const v = JSON.parse(localStorage.getItem("vistaMapa") || "null");
-  if (v && isFinite(v.lat) && isFinite(v.lng) && isFinite(v.z)) mapa.setView([v.lat, v.lng], v.z);
+  if (v && isFinite(v.lat) && isFinite(v.lng) && isFinite(v.z)) { mapa.setView([v.lat, v.lng], v.z); habiaVista = true; }
 } catch (e) {}
 mapa.on("moveend", () => {
   try { const c = mapa.getCenter(); localStorage.setItem("vistaMapa", JSON.stringify({ lat: c.lat, lng: c.lng, z: mapa.getZoom() })); } catch (e) {}
@@ -543,7 +544,8 @@ function ubicarme(centrar = true) {
     marcaYo = L.marker(miPunto, { icon: L.divIcon({ className: "", html: '<div class="yo"></div>', iconSize: [30, 30], iconAnchor: [15, 15] }), interactive: false }).addTo(mapa);
     circuloPrecision = L.circle(miPunto, { radius: precision, color: "#4C8DF6", weight: 1, fillOpacity: 0.08, interactive: false }).addTo(mapa);
 
-    if (centrar && !movidoAMano) {
+    // Con una vista guardada, solo una ubicación precisa (GPS) mueve el mapa al abrir.
+    if (centrar && !movidoAMano && !(habiaVista && precision > 2000)) {
       if (precision > 2000) mapa.fitBounds(circuloPrecision.getBounds());
       else mapa.setView(miPunto, precision > 300 ? 15 : 17);
     }
@@ -962,7 +964,7 @@ document.addEventListener("click", (e) => {
 });
 
 $("#botonActualizar").addEventListener("click", () => { cargar(); avisar("Actualizado"); });
-$("#botonUbicacion").addEventListener("click", () => ubicarme(true));
+$("#botonUbicacion").addEventListener("click", () => { habiaVista = false; ubicarme(true); });
 $("#botonPublicar").addEventListener("click", elegirTipo);
 
 // ===================== Aviso compartido (?aviso=ID) =====================
