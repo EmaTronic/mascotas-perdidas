@@ -125,6 +125,22 @@ label.titulo{display:block;font-weight:700;font-size:14px;margin:16px 0 6px}
 .chip{height:40px;padding:0 14px;border-radius:12px;border:1px solid #C9D0DA;background:#fff;font-weight:600}
 .chip.on{background:var(--pizarra);border-color:var(--pizarra);color:#fff}
 .grupo{font-weight:800;font-size:14px;margin:16px 0 6px}
+.progreso{display:flex;gap:4px;margin:4px 0 14px}
+.progreso span{flex:1;font-size:11px;font-weight:700;color:var(--pizarra-suave);text-align:center;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.progreso i{display:block;height:5px;border-radius:3px;background:var(--borde);margin-bottom:4px}
+.progreso .hecho i,.progreso .actual i{background:var(--pizarra)}
+.progreso .actual{color:var(--pizarra)}
+.pregunta{font-size:20px;margin:4px 0 4px}
+.boton.tipo-grande{flex-direction:column;align-items:flex-start;padding:14px 16px;text-align:left;gap:2px;margin-top:10px}
+.boton.tipo-grande b{font-size:17px}
+.boton.tipo-grande small{font-weight:600;opacity:.9;font-size:13px}
+.otro-etq{display:flex;gap:8px;margin-top:8px}
+.otro-etq input{flex:1}
+.estado-punto{margin:12px 0 0;padding:12px 14px;border:1px solid var(--borde);border-radius:14px}
+.contador-menu{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--busca-boton);color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center;border:2px solid #fff}
+.menu .num{background:var(--busca-boton);color:#fff;border-radius:10px;padding:1px 8px;font-size:12px;margin-left:6px}
+.contador-menu[hidden],.menu .num[hidden]{display:none}
+.seccion{font-size:12px;font-weight:800;letter-spacing:.06em;color:var(--pizarra-suave);margin:18px 0 0}
 .pie-filtros{position:sticky;bottom:-18px;background:#fff;display:flex;gap:10px;padding:12px 0 4px;margin-top:12px}
 input[type=text],input[type=tel],input[type=search],textarea{width:100%;padding:12px 14px;border:1px solid #C9D0DA;border-radius:12px;background:#fff}
 textarea{min-height:84px;resize:vertical}
@@ -172,12 +188,14 @@ textarea{min-height:84px;resize:vertical}
     <button class="filtro" data-filtro="adopcion"><i style="background:var(--adop)"></i>Adopción</button>
     <button class="filtro on" id="filtroVet"><i style="background:var(--casa)"></i>Veterinarias</button>
   </div>
-  <button class="cuadrado oscuro" id="botonMenu" aria-label="Menú" aria-expanded="false">
+  <button class="cuadrado oscuro" id="botonMenu" aria-label="Menú" aria-expanded="false" style="position:relative">
+    <span class="contador-menu" id="contadorMenu" hidden></span>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h16"/></svg>
   </button>
 </div>
 
 <nav class="menu" id="menu" aria-label="Menú">
+  <button data-accion="novedades">Novedades<span class="num" id="contadorNovedades" hidden></span></button>
   <button data-accion="buscar">Buscar por localidad</button>
   <button data-accion="mias">Mis publicaciones</button>
   <button data-accion="encasa">Volvieron a casa</button>
@@ -322,10 +340,12 @@ sb.auth.getSession().then(({ data, error }) => {
   if (error) avisar("Error de sesión: " + error.message);
   usuario = data.session?.user ?? null;
   pintarSesion();
+  cargarSeguidos();
 });
 sb.auth.onAuthStateChange((evento, sesion) => {
   usuario = sesion?.user ?? null;
   pintarSesion();
+  if (evento === "SIGNED_IN" || evento === "SIGNED_OUT") cargarSeguidos();
   if (evento === "SIGNED_IN" && usuario) {
     avisar("Sesión iniciada como " + (usuario.email || "usuario"));
     if (window.location.hash.includes("access_token")) history.replaceState(null, "", window.location.pathname);
@@ -454,6 +474,7 @@ async function cargar() {
   reportes = rep.data;
   veterinarias = vets.error ? [] : vets.data;
   dibujar();
+  calcularNovedades();
 }
 
 function abrirVeterinaria(v) {
@@ -568,7 +589,11 @@ function ubicarme(centrar = true) {
 
 // ===================== Ventanas =====================
 function abrirModal(html) {
-  $("#modal").innerHTML = html;
+  // Un elemento nuevo cada vez: así no se acumulan los eventos de ventanas anteriores.
+  const viejo = $("#modal"), nuevo = viejo.cloneNode(false);
+  viejo.replaceWith(nuevo);
+  if (mapaPunto) { mapaPunto.remove(); mapaPunto = null; }
+  nuevo.innerHTML = html;
   $("#fondoModal").classList.add("abierto");
 }
 function cerrarModal() {
@@ -579,7 +604,7 @@ function cerrarModal() {
 $("#fondoModal").addEventListener("click", (e) => { if (e.target.id === "fondoModal") cerrarModal(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") cerrarModal(); });
 const botonCerrar = `<button class="cerrar" data-cerrar aria-label="Cerrar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
-$("#modal").addEventListener("click", (e) => { if (e.target.closest("[data-cerrar]")) cerrarModal(); });
+document.addEventListener("click", (e) => { if (e.target.closest("#modal [data-cerrar]")) cerrarModal(); });
 
 // ===================== Ficha =====================
 function abrirDetalle(r, desdeLista = false) {
@@ -612,6 +637,7 @@ function abrirDetalle(r, desdeLista = false) {
     <div style="margin-top:10px"></div>
     ${wa}
     ${activo ? `<a class="boton whatsapp" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(titulo(r) + (r.localidad ? " · " + r.localidad : "") + "\n" + compartir + "\n" + linkAviso(r))}">${ICONO.whatsapp}Compartir por WhatsApp</a>` : ""}
+    ${activo && !esMio ? `<button class="boton claro" data-seguir>${textoSeguir(r)}</button>` : ""}
     ${activo && desdeLista ? `<button class="boton claro" data-ver-mapa>Ver en el mapa</button>` : ""}
     ${activo && r.tipo !== "adopcion" ? `<a class="boton claro" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${r.lat},${r.lng}">Cómo llegar</a>` : ""}
     ${esMio ? `<h3 style="margin:18px 0 0;font-size:15px">Tu publicación</h3>
@@ -642,6 +668,7 @@ function abrirDetalle(r, desdeLista = false) {
     catch (e) { avisar("Error: " + e.message); }
   });
   m.querySelector("[data-denunciar]")?.addEventListener("click", () => abrirDenuncia(r));
+  m.querySelector("[data-seguir]")?.addEventListener("click", (ev) => seguir(r, ev.currentTarget));
 }
 
 async function borrarReporte(r) {
@@ -768,19 +795,6 @@ async function eliminarCuenta() {
 // ===================== Publicar =====================
 let mapaPunto = null;
 
-function elegirTipo() {
-  if (!usuario) {
-    abrirModal(`<div class="cabecera"><h2>Iniciá sesión para publicar</h2>${botonCerrar}</div>
-      <p class="sub">Usamos tu cuenta de Google para que puedas editar tus publicaciones desde la web y la app, y para evitar publicaciones falsas. Tu email no se muestra a nadie.</p>
-      <button class="boton" data-accion="entrar">Continuar con Google</button>`);
-    return;
-  }
-  abrirModal(`<div class="cabecera"><h2>¿Qué querés publicar?</h2>${botonCerrar}</div>
-    <button class="boton amarillo" data-tipo="calle">Vi uno en la calle</button>
-    <button class="boton rojo" data-tipo="buscada">Perdí a mi mascota</button>`);
-  $("#modal").querySelectorAll("[data-tipo]").forEach(b => b.addEventListener("click", () => abrirFormulario(b.dataset.tipo)));
-}
-
 async function prepararFoto(archivo) {
   const url = URL.createObjectURL(archivo);
   const img = await new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = url; });
@@ -807,130 +821,439 @@ async function localidadDe(lat, lng) {
   } catch { return ""; }
 }
 
+function elegirTipo() {
+  if (!usuario) {
+    abrirModal(`<div class="cabecera"><h2>Iniciá sesión para publicar</h2>${botonCerrar}</div>
+      <p class="sub">Usamos tu cuenta de Google para que puedas editar tus publicaciones desde la web y la app, y para evitar publicaciones falsas. Tu email no se muestra a nadie.</p>
+      <button class="boton" data-accion="entrar">Continuar con Google</button>`);
+    return;
+  }
+  abrirModal(`<div class="cabecera"><h2>¿Qué querés publicar?</h2>${botonCerrar}</div>
+    <button class="boton cat-busca tipo-grande" data-tipo="buscada"><b>Perdí a mi mascota</b><small>Avisá para que la comunidad te ayude a buscarla</small></button>
+    <button class="boton cat-calle tipo-grande" data-tipo="calle"><b>Encontré o vi uno</b><small>Un animal suelto, perdido o que tenés con vos</small></button>
+    <button class="boton cat-adop tipo-grande" data-tipo="adopcion"><b>Dar en adopción</b><small>Un animal que busca familia</small></button>`);
+  $("#modal").querySelectorAll("[data-tipo]").forEach(b => b.addEventListener("click", () => abrirFormulario(b.dataset.tipo)));
+}
+
+// ===================== Coincidencias (igual que la app) =====================
+function buscarCoincidencias(candidatos, d, radioKm = 15) {
+  const misColores = new Set(d.colores.map(normalizar));
+  const misSenas = new Set(d.senas);
+  const tamanos = ["chico", "mediano", "grande"];
+  const nombreDe = (lista, v) => (lista.find(x => x[0] === v) || [v, mayus(v)])[1];
+  return candidatos.map(r => {
+    if (r.especie !== d.especie) return null;
+    const dist = mapa.distance([d.lat, d.lng], [r.lat, r.lng]);
+    if (dist > radioKm * 1000) return null;
+    let puntos = 0; const motivos = [];
+    if (d.sexo && r.sexo) {
+      if (d.sexo !== r.sexo) return null;
+      puntos += 1; motivos.push(r.sexo === "macho" ? "Macho" : "Hembra");
+    }
+    if (d.tamano && r.tamano) {
+      const dif = Math.abs(tamanos.indexOf(d.tamano) - tamanos.indexOf(r.tamano));
+      if (dif === 0) { puntos += 2; motivos.push("Tamaño " + r.tamano); }
+      else if (dif === 1) puntos -= 1;
+      else return null;
+    }
+    const susColores = new Set((r.colores || []).map(normalizar));
+    const iguales = [...misColores].filter(c => susColores.has(c));
+    if (iguales.length) { puntos += 2 * iguales.length; motivos.push(...iguales.map(c => nombreDe(COLORES, c))); }
+    else if (misColores.size && susColores.size) puntos -= 2;
+    const senasIguales = (r.senas || []).filter(s => misSenas.has(s));
+    puntos += 3 * senasIguales.length; motivos.push(...senasIguales.map(s => nombreDe(SENAS, s)));
+    puntos += dist < 1000 ? 3 : dist < 3000 ? 2 : dist < 7000 ? 1 : 0;
+    const edad = Date.now() - new Date(r.creado_en).getTime();
+    if (edad >= 0 && edad < 14 * 864e5) puntos += 1;
+    return { r, puntos, dist, motivos };
+  }).filter(c => c && c.puntos >= 1)
+    .sort((a, b) => b.puntos - a.puntos || a.dist - b.dist)
+    .slice(0, 15);
+}
+
+// ===================== Publicar paso a paso =====================
 function abrirFormulario(tipo) {
-  const buscada = tipo === "buscada";
-  const estado = { fotos: [], especie: null, tamano: null, punto: miPunto ? [...miPunto] : null, localidadEditada: false };
+  const esBuscada = tipo === "buscada", esAdopcion = tipo === "adopcion", esVisto = tipo === "calle";
+  const pideNombre = esBuscada || esAdopcion;
+  const privado = esBuscada || esAdopcion;          // la ubicación se muestra aproximada
+  const contactoObligatorio = esBuscada || esAdopcion;
+  const pasos = ["fotos", "que", "como", "donde", "parecidos", "contacto"].filter(p => p !== "parecidos" || !esAdopcion);
+  const TITULOS = { fotos: "Fotos", que: "Qué es", como: "Cómo es", donde: "Dónde", parecidos: "Parecidos", contacto: "Publicar" };
+  const cab = esBuscada ? "Perdí a mi mascota" : esAdopcion ? "Dar en adopción" : "Encontré o vi uno";
+  const e = {
+    paso: 0, fotos: [], especie: null, queAnimal: "", nombre: "", sexo: null, tamano: null, raza: "", edad: "",
+    castrado: false, vacunado: false, desparasitado: false, loTiene: null, colores: [], senas: [], descripcion: "",
+    punto: null, puntoAMano: false, localidad: "", localidadEditada: false, buscando: false,
+    parecidos: null, contacto: "", enviando: false, error: ""
+  };
 
-  abrirModal(`
-    <div class="cabecera"><h2>${buscada ? "Perdí a mi mascota" : "Vi uno en la calle"}</h2>${botonCerrar}</div>
-    <label class="titulo">${buscada ? "Fotos (hasta 3) *" : "Fotos (hasta 3) *"}</label>
-    <div class="fotos" id="fotos"></div>
-    <label class="titulo">¿Qué es? *</label>
-    <div class="chips" id="especie"><button class="chip" data-v="perro">Perro</button><button class="chip" data-v="gato">Gato</button></div>
-    ${buscada ? `<label class="titulo" for="nombre">Nombre de tu mascota</label><input type="text" id="nombre" maxlength="40">` : ""}
-    <label class="titulo">Tamaño</label>
-    <div class="chips" id="tamano"><button class="chip" data-v="chico">Chico</button><button class="chip" data-v="mediano">Mediano</button><button class="chip" data-v="grande">Grande</button></div>
-    <label class="titulo" for="color">Color</label>
-    <input type="text" id="color" maxlength="60" placeholder="Ej: negro con manchas blancas">
-    <label class="titulo" for="descripcion">${buscada ? "Señas particulares" : "Detalles"}</label>
-    <textarea id="descripcion" maxlength="500" placeholder="${buscada ? "Collar, cicatrices, carácter…" : "Collar, si está herido, actitud…"}"></textarea>
-    <label class="titulo" for="contacto">Tu WhatsApp ${buscada ? "*" : "(opcional)"}</label>
-    <input type="tel" id="contacto" maxlength="30" placeholder="Ej: 11 2345 6789">
-    <p class="ayuda">Sin 0 ni 15. Se mostrará públicamente.</p>
-    <label class="titulo">${buscada ? "Último lugar donde la viste *" : "Dónde está *"}</label>
-    <p class="ayuda">Mové el mapa hasta que el alfiler quede en el lugar.${buscada ? " Se mostrará una zona aproximada (unos 300 m)." : ""}</p>
-    <div class="contenedor-punto">
-      <div id="mapaPunto"></div>
-      <svg class="alfiler" viewBox="0 0 24 24" aria-hidden="true"><path fill="#1F2937" d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
-    </div>
-    <label class="titulo" for="localidad">Localidad *</label>
-    <input type="text" id="localidad" maxlength="80">
-    <p class="ayuda">Se completa sola. Corregila si hace falta.</p>
+  abrirModal(`<div class="cabecera"><h2>${cab}</h2>${botonCerrar}</div>
+    <div class="progreso" id="progreso"></div>
+    <div id="cuerpoPaso"></div>
     <div class="error" id="errorForm"></div>
-    <button class="boton" id="enviar" style="margin-top:16px" disabled>Publicar</button>
-    <p class="ayuda">* Campos obligatorios.</p>`);
-
+    <div class="pie-filtros" id="pieGuia"><button class="boton claro" id="atras" style="margin:0">Atrás</button><button class="boton" id="siguiente" style="margin:0"></button></div>`);
   const m = $("#modal");
-  const pintarFotos = () => {
-    $("#fotos").innerHTML = estado.fotos.map((f, i) => `<div class="foto-prev"><img src="${f.vista}" alt="Foto ${i + 1}"><button data-quitar="${i}" aria-label="Quitar">×</button></div>`).join("")
-      + (estado.fotos.length < 3 ? `<button class="agregar-foto" id="agregarFoto">+ Agregar<br>foto</button>` : "");
-    $("#agregarFoto")?.addEventListener("click", () => $("#elegirFoto").click());
-    m.querySelectorAll("[data-quitar]").forEach(b => b.addEventListener("click", () => { estado.fotos.splice(+b.dataset.quitar, 1); pintarFotos(); validar(); }));
+  const actual = () => pasos[e.paso];
+
+  const listo = () => {
+    switch (actual()) {
+      case "fotos": return e.fotos.length > 0;
+      case "que": return !!e.especie && (e.especie !== "otro" || e.queAnimal.trim()) && (!esVisto || e.loTiene !== null);
+      case "como": return true;
+      case "donde": return !!e.punto && !!e.localidad.trim() && !e.buscando;
+      case "parecidos": return e.parecidos !== null;
+      case "contacto": return (!contactoObligatorio || !!e.contacto.trim()) && !e.enviando;
+    }
   };
-  $("#elegirFoto").onchange = async (e) => {
-    const archivo = e.target.files[0]; e.target.value = "";
-    if (!archivo) return;
-    try {
-      const blob = await prepararFoto(archivo);
-      estado.fotos.push({ blob, vista: URL.createObjectURL(blob) });
-      pintarFotos(); validar();
-    } catch { avisar("No se pudo usar esa foto"); }
+  const actualizarBotones = () => {
+    const ultimo = e.paso === pasos.length - 1;
+    const sig = $("#siguiente");
+    sig.disabled = !listo();
+    sig.textContent = e.enviando ? "Publicando…" : ultimo ? "Publicar"
+      : actual() === "parecidos" ? (e.parecidos && e.parecidos.length ? "Ninguno es, seguir" : "Seguir") : "Siguiente";
+    $("#atras").textContent = e.paso === 0 ? "Cancelar" : "Atrás";
+    $("#errorForm").textContent = e.error;
   };
-  pintarFotos();
 
-  const chips = (id, clave, permiteNada) => $(id).addEventListener("click", (e) => {
-    const b = e.target.closest("[data-v]"); if (!b) return;
-    estado[clave] = (permiteNada && estado[clave] === b.dataset.v) ? null : b.dataset.v;
-    $(id).querySelectorAll(".chip").forEach(c => c.classList.toggle("on", c.dataset.v === estado[clave]));
-    validar();
-  });
-  chips("#especie", "especie", false);
-  chips("#tamano", "tamano", true);
-
-  // Mapa para elegir el punto
-  const inicio = estado.punto || mapa.getCenter();
-  mapaPunto = L.map("mapaPunto", { zoomControl: true }).setView(inicio, estado.punto ? 17 : Math.max(mapa.getZoom(), 5));
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap" }).addTo(mapaPunto);
-  setTimeout(() => mapaPunto && mapaPunto.invalidateSize(), 100);
-  let espera;
-  const actualizarPunto = () => {
-    const c = mapaPunto.getCenter();
-    estado.punto = [c.lat, c.lng];
-    validar();
-    clearTimeout(espera);
-    espera = setTimeout(async () => {
-      if (estado.localidadEditada) return;
-      const loc = await localidadDe(c.lat, c.lng);
-      if (loc && !estado.localidadEditada) { $("#localidad").value = loc; validar(); }
-    }, 900);
+  const chipsUna = (clave, op) => op.map(([v, t]) => `<button class="chip ${e[clave] === v ? "on" : ""}" data-una="${clave}" data-v="${v}">${esc(t)}</button>`).join("");
+  const chipsEtiquetas = (clave, op, textoOtro) => {
+    const propias = e[clave].filter(v => !op.some(o => o[0] === v));
+    return `<div class="chips">${op.map(([v, t]) => `<button class="chip ${e[clave].includes(v) ? "on" : ""}" data-etq="${clave}" data-v="${v}">${esc(t)}</button>`).join("")}`
+      + propias.map(v => `<button class="chip on" data-etq="${clave}" data-v="${esc(v)}">${esc(mayus(v))} ×</button>`).join("")
+      + `</div><div class="otro-etq"><input type="text" maxlength="30" placeholder="${textoOtro}" data-otro="${clave}"><button class="chip" data-agregar="${clave}">Agregar</button></div>`;
   };
-  mapaPunto.on("moveend", actualizarPunto);
-  actualizarPunto();
+  const pregunta = (t, s) => `<h3 class="pregunta">${t}</h3>${s ? `<p class="sub">${s}</p>` : ""}`;
 
-  $("#localidad").addEventListener("input", () => { estado.localidadEditada = true; validar(); });
-  m.querySelectorAll("input,textarea").forEach(x => x.addEventListener("input", validar));
-
-  function validar() {
-    const ok = estado.fotos.length > 0 && estado.especie && estado.punto &&
-      $("#localidad").value.trim() && (!buscada || $("#contacto").value.trim());
-    $("#enviar").disabled = !ok;
+  function pintar() {
+    if (mapaPunto) { mapaPunto.remove(); mapaPunto = null; }
+    $("#progreso").innerHTML = pasos.map((p, i) => `<span class="${i < e.paso ? "hecho" : i === e.paso ? "actual" : ""}"><i></i>${TITULOS[p]}</span>`).join("");
+    const c = $("#cuerpoPaso");
+    switch (actual()) {
+      case "fotos":
+        c.innerHTML = pregunta("Subí fotos", esBuscada ? "Las más claras que tengas, de cuerpo entero y de la cara. Hasta 3." : "Que se vea bien el animal. Hasta 3.")
+          + `<div class="fotos" id="fotos" style="margin-top:12px"></div>`;
+        pintarFotos();
+        break;
+      case "que":
+        c.innerHTML = pregunta("¿Qué animal es?")
+          + `<div class="chips">${chipsUna("especie", [["perro", "Perro"], ["gato", "Gato"], ["otro", "Otro"]])}</div>`
+          + (e.especie === "otro" ? `<input type="text" style="margin-top:10px" maxlength="30" data-campo="queAnimal" value="${esc(e.queAnimal)}" placeholder="¿Qué animal es? (ej: conejo, tortuga)">` : "")
+          + (esVisto ? `<div class="grupo">¿Lo tenés con vos?</div><div class="chips">${chipsUna("loTiene", [[true, "Lo tengo conmigo"], [false, "Lo vi pasar"]])}</div>` : "")
+          + (pideNombre ? `<div class="grupo">${esBuscada ? "Nombre de tu mascota" : "Nombre (si tiene)"}</div><input type="text" maxlength="40" data-campo="nombre" value="${esc(e.nombre)}">` : "")
+          + `<div class="grupo">${esVisto ? "Sexo (si te diste cuenta)" : "Sexo"}</div><div class="chips">${chipsUna("sexo", [["macho", "Macho"], ["hembra", "Hembra"]])}</div>`
+          + `<div class="grupo">Tamaño</div><div class="chips">${chipsUna("tamano", [["chico", "Chico"], ["mediano", "Mediano"], ["grande", "Grande"]])}</div>`
+          + (esBuscada && e.especie !== "otro" ? `<div class="grupo">Raza</div><input type="text" maxlength="40" data-campo="raza" value="${esc(e.raza)}" placeholder="Ej: mestizo, caniche">` : "")
+          + (esAdopcion ? `<div class="grupo">Edad aproximada</div><input type="text" maxlength="30" data-campo="edad" value="${esc(e.edad)}" placeholder="Ej: 1 año, 3 meses">
+              <div class="grupo">Salud</div><div class="chips">${[["castrado", "Castrado/a"], ["vacunado", "Vacunado/a"], ["desparasitado", "Desparasitado/a"]]
+                .map(([k, t]) => `<button class="chip ${e[k] ? "on" : ""}" data-sino="${k}">${t}</button>`).join("")}</div>` : "");
+        break;
+      case "como":
+        c.innerHTML = pregunta("¿Cómo es?", esAdopcion ? "Marcá lo que lo describa." : "Marcá todo lo que puedas: con esto lo comparamos con otros avisos.")
+          + `<div class="grupo">Color (podés marcar varios)</div>` + chipsEtiquetas("colores", COLORES, "Otro color")
+          + `<div class="grupo">Señas particulares</div>` + chipsEtiquetas("senas", SENAS, "Otra seña")
+          + `<div class="grupo">${esBuscada ? "Algo más para reconocerlo (opcional)" : esAdopcion ? "Carácter (cómo es, con quién convive…)" : "Otros detalles (opcional)"}</div>
+             <textarea maxlength="500" data-campo="descripcion">${esc(e.descripcion)}</textarea>`;
+        break;
+      case "donde":
+        c.innerHTML = pregunta(esBuscada ? "¿Dónde la viste por última vez?" : esAdopcion ? "¿En qué zona está?" : "¿Dónde lo viste?",
+            privado ? "En el mapa se mostrará una zona aproximada (unos 300 m) para cuidar tu privacidad." : "Usamos tu posición actual. Si lo viste en otro lado, mové el mapa.")
+          + `<div class="estado-punto" id="estadoPunto"></div>
+             <button class="boton claro" id="usarUbicacion">Usar mi ubicación</button>
+             <p class="ayuda">Mové el mapa hasta que el alfiler quede en el lugar.</p>
+             <div class="contenedor-punto"><div id="mapaPunto"></div>
+               <svg class="alfiler" viewBox="0 0 24 24" aria-hidden="true"><path fill="#14213D" d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg></div>
+             <div class="grupo">Localidad</div><input type="text" maxlength="80" id="localidad" value="${esc(e.localidad)}">
+             <p class="ayuda">Se completa sola. Corregila si hace falta.</p>`;
+        armarMapaPunto();
+        break;
+      case "parecidos":
+        c.innerHTML = pregunta(esVisto ? "¿Alguno es este?" : "¿Lo vio alguien?",
+            esVisto ? "Estos animales perdidos cerca se parecen al que encontraste. Si es uno, abrí la ficha y avisale a su familia."
+              : "Estos avisos de animales vistos cerca se parecen al tuyo. Revisalos antes de publicar.")
+          + `<div id="listaParecidos"><p class="sub" style="margin-top:16px">Buscando avisos parecidos…</p></div>`;
+        buscarParecidos();
+        break;
+      case "contacto": {
+        const animal = e.especie === "gato" ? "Gato" : e.especie === "otro" ? (mayus(e.queAnimal.trim()) || "Otro animal") : "Perro";
+        const tit = (pideNombre && e.nombre.trim()) || (esBuscada ? `${animal} perdido` : esAdopcion ? `${animal} en adopción` : `${animal} visto`);
+        const et = esBuscada ? ["Perdido", "et-busca"] : esAdopcion ? ["En adopción", "et-adop"] : [e.loTiene ? "Visto · lo tienen consigo" : "Visto", "et-calle"];
+        c.innerHTML = pregunta("¿Cómo te contactan?", contactoObligatorio ? "Tu WhatsApp se mostrará en el aviso." : "Opcional. Si lo dejás, quien lo busca te puede escribir directo.")
+          + `<input type="tel" maxlength="30" data-campo="contacto" value="${esc(e.contacto)}" placeholder="${contactoObligatorio ? "Tu WhatsApp *" : "Tu WhatsApp (opcional)"}">
+             <p class="ayuda">Ej: 11 2345 6789, sin 0 ni 15.</p>
+             <div class="grupo">Así se va a ver</div>
+             <div class="fila" style="cursor:default"><img src="${e.fotos[0].vista}" alt="">
+               <span><span class="etiqueta ${et[1]}">${et[0]}</span><strong>${esc(tit)}</strong><span class="sub" style="font-size:14px">${esc(e.localidad)}</span></span></div>`;
+        break;
+      }
+    }
+    actualizarBotones();
   }
 
-  $("#enviar").addEventListener("click", async () => {
-    const boton = $("#enviar");
-    boton.disabled = true; boton.textContent = "Publicando…";
-    $("#errorForm").textContent = "";
+  function pintarFotos() {
+    const cont = $("#fotos"); if (!cont) return;
+    cont.innerHTML = e.fotos.map((f, i) => `<div class="foto-prev"><img src="${f.vista}" alt="Foto ${i + 1}"><button data-quitar="${i}" aria-label="Quitar">×</button></div>`).join("")
+      + (e.fotos.length < 3 ? `<button class="agregar-foto" id="agregarFoto">+ Agregar<br>foto</button>` : "");
+  }
+  $("#elegirFoto").onchange = async (ev) => {
+    const archivo = ev.target.files[0]; ev.target.value = "";
+    if (!archivo || e.fotos.length >= 3) return;
     try {
-      let [lat, lng] = estado.punto;
-      if (buscada) { lat = Math.round(lat / 0.003) * 0.003; lng = Math.round(lng / 0.003) * 0.003; }
+      const blob = await prepararFoto(archivo);
+      e.fotos.push({ blob, vista: URL.createObjectURL(blob) });
+      pintarFotos(); actualizarBotones();
+    } catch { avisar("No se pudo usar esa foto"); }
+  };
+
+  // ----- Dónde -----
+  function pintarEstadoPunto() {
+    const el = $("#estadoPunto"); if (!el) return;
+    el.innerHTML = e.buscando ? `<b>Buscando tu ubicación…</b>`
+      : e.punto ? `<b>${e.puntoAMano ? "Punto elegido en el mapa ✓" : "Tu ubicación actual ✓"}</b>`
+      : `<span class="sub">Mové el mapa hasta el lugar o tocá "Usar mi ubicación".</span>`;
+  }
+  let espera;
+  function ponerPunto(lat, lng, aMano) {
+    e.punto = [lat, lng]; e.puntoAMano = aMano;
+    pintarEstadoPunto(); actualizarBotones();
+    clearTimeout(espera);
+    espera = setTimeout(async () => {
+      if (e.localidadEditada) return;
+      const loc = await localidadDe(lat, lng);
+      if (loc && !e.localidadEditada) { e.localidad = loc; const i = $("#localidad"); if (i) i.value = loc; actualizarBotones(); }
+    }, 900);
+  }
+  // Sin ubicación: si el mapa ya mira una zona concreta, se usa su centro.
+  function puntoDelMapa() {
+    if (!e.punto && mapaPunto && mapaPunto.getZoom() >= 11) { const c = mapaPunto.getCenter(); ponerPunto(c.lat, c.lng, true); }
+  }
+  function usarMiUbicacion() {
+    if (!navigator.geolocation) return avisar("Tu navegador no permite ubicación");
+    e.buscando = true; pintarEstadoPunto(); actualizarBotones();
+    navigator.geolocation.getCurrentPosition((p) => {
+      e.buscando = false;
+      if (p.coords.accuracy > 2000) {
+        avisar("Tu ubicación es muy aproximada en esta computadora. Mové el mapa hasta el lugar.");
+        pintarEstadoPunto(); puntoDelMapa(); actualizarBotones(); return;
+      }
+      if (mapaPunto) { moviendoYo = true; mapaPunto.setView([p.coords.latitude, p.coords.longitude], 17); }
+      ponerPunto(p.coords.latitude, p.coords.longitude, false);
+    }, () => {
+      e.buscando = false; pintarEstadoPunto(); puntoDelMapa(); actualizarBotones();
+      avisar("No pudimos obtener tu ubicación. Mové el mapa hasta el lugar.");
+    }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 120000 });
+  }
+  let moviendoYo = false;
+  function armarMapaPunto() {
+    const inicio = e.punto || (miPunto && !esAdopcion ? miPunto : null);
+    mapaPunto = L.map("mapaPunto", { zoomControl: true }).setView(inicio || mapa.getCenter(), inicio ? 17 : Math.max(mapa.getZoom(), 12));
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap" }).addTo(mapaPunto);
+    setTimeout(() => { if (mapaPunto) { moviendoYo = true; mapaPunto.invalidateSize(); moviendoYo = false; } }, 100);
+    mapaPunto.on("moveend", () => {
+      if (moviendoYo && !e.punto) { moviendoYo = false; return; }
+      const c = mapaPunto.getCenter();
+      const aMano = !moviendoYo; moviendoYo = false;
+      ponerPunto(c.lat, c.lng, aMano);
+    });
+    if (e.punto) pintarEstadoPunto();
+    else if (miPunto && !esAdopcion) ponerPunto(miPunto[0], miPunto[1], false);
+    else { pintarEstadoPunto(); if (!esAdopcion) usarMiUbicacion(); else puntoDelMapa(); }
+  }
+
+  // ----- Parecidos -----
+  async function buscarParecidos() {
+    const opuesto = esVisto ? "buscada" : "calle";
+    let lista = [];
+    try {
+      const { data, error } = await sb.from("reportes").select("*").eq("estado", "activo").eq("tipo", opuesto)
+        .order("creado_en", { ascending: false }).limit(200);
+      if (error) throw error;
+      lista = buscarCoincidencias(data, { especie: e.especie, tamano: e.tamano, sexo: e.sexo, colores: e.colores, senas: e.senas, lat: e.punto[0], lng: e.punto[1] });
+    } catch { lista = []; }
+    e.parecidos = lista;
+    const cont = $("#listaParecidos"); if (!cont || actual() !== "parecidos") return;
+    cont.innerHTML = lista.length ? lista.map(co => {
+      const foto = fotoSegura(co.r.foto_url);
+      const km = co.dist < 1000 ? `a ${Math.round(co.dist / 10) * 10} m` : `a ${(co.dist / 1000).toFixed(1).replace(".", ",")} km`;
+      return `<a class="fila" href="${linkAviso(co.r)}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">
+        ${foto ? `<img src="${esc(foto)}" alt="" loading="lazy">` : `<img alt="">`}
+        <span><span class="etiqueta ${etiqueta(co.r)[1]}">${esc(etiqueta(co.r)[0])}</span><strong>${esc(titulo(co.r))}</strong>
+        <span class="sub" style="font-size:14px">${km}${co.motivos.length ? " · " + esc(co.motivos.join(", ")) : ""}</span>
+        <span style="font-size:13px;font-weight:800">Ver ficha ›</span></span></a>`;
+    }).join("") : `<div class="contador" style="background:var(--superficie);color:var(--pizarra);font-weight:600">No encontramos avisos parecidos cerca. Seguí para publicar el tuyo.</div>`;
+    actualizarBotones();
+  }
+
+  // ----- Eventos (delegados: el cuerpo se vuelve a dibujar en cada paso) -----
+  m.addEventListener("click", (ev) => {
+    const t = ev.target.closest("button"); if (!t || !m.contains(t)) return;
+    if (t.id === "agregarFoto") return $("#elegirFoto").click();
+    if (t.dataset.quitar !== undefined) { e.fotos.splice(+t.dataset.quitar, 1); pintarFotos(); return actualizarBotones(); }
+    if (t.id === "usarUbicacion") return usarMiUbicacion();
+    if (t.dataset.una) {
+      const k = t.dataset.una, raw = t.dataset.v, v = raw === "true" ? true : raw === "false" ? false : raw;
+      const obligatoria = k === "especie" || k === "loTiene";
+      e[k] = (!obligatoria && e[k] === v) ? null : v;
+      if (k === "especie") return pintar();
+      t.parentElement.querySelectorAll(".chip").forEach(x => x.classList.toggle("on", x.dataset.v === String(e[k])));
+      return actualizarBotones();
+    }
+    if (t.dataset.sino) { e[t.dataset.sino] = !e[t.dataset.sino]; return t.classList.toggle("on"); }
+    if (t.dataset.etq) {
+      const k = t.dataset.etq, v = t.dataset.v;
+      e[k] = e[k].includes(v) ? e[k].filter(x => x !== v) : [...e[k], v];
+      return pintar();
+    }
+    if (t.dataset.agregar) {
+      const k = t.dataset.agregar, inp = m.querySelector(`[data-otro="${k}"]`);
+      const v = normalizar(inp.value).replace(/[^\p{L}\p{N} ]/gu, "").trim();
+      if (v && !e[k].includes(v)) e[k] = [...e[k], v];
+      return pintar();
+    }
+  });
+  m.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" && ev.target.dataset.otro) { ev.preventDefault(); m.querySelector(`[data-agregar="${ev.target.dataset.otro}"]`).click(); }
+  });
+  m.addEventListener("input", (ev) => {
+    const t = ev.target;
+    if (t.dataset.campo) e[t.dataset.campo] = t.value;
+    if (t.id === "localidad") { e.localidad = t.value; e.localidadEditada = true; }
+    actualizarBotones();
+  });
+
+  $("#atras").addEventListener("click", () => {
+    if (e.paso === 0) return cerrarModal();
+    e.error = ""; e.paso--; pintar(); m.scrollTop = 0;
+  });
+  $("#siguiente").addEventListener("click", () => {
+    if (!listo()) return;
+    if (e.paso < pasos.length - 1) {
+      if (pasos[e.paso + 1] === "parecidos") e.parecidos = null;
+      e.error = ""; e.paso++; pintar(); m.scrollTop = 0;
+    } else publicar();
+  });
+
+  async function publicar() {
+    e.enviando = true; e.error = ""; actualizarBotones();
+    try {
+      let [lat, lng] = e.punto;
+      if (privado) { lat = Math.round(lat / 0.003) * 0.003; lng = Math.round(lng / 0.003) * 0.003; }
       const urls = [];
-      for (const f of estado.fotos) {
+      for (const f of e.fotos) {
         const ruta = `${usuario.id}/${crypto.randomUUID()}.jpg`;
         const { error } = await sb.storage.from("fotos").upload(ruta, f.blob, { contentType: "image/jpeg" });
         if (error) throw error;
         urls.push(sb.storage.from("fotos").getPublicUrl(ruta).data.publicUrl);
       }
-      const localidad = $("#localidad").value.trim();
       const vacio = (v) => v.trim() || null;
+      const localidad = e.localidad.trim();
+      const nombreColor = (v) => (COLORES.find(x => x[0] === v) || [v, v])[1].toLowerCase();
       const { error } = await sb.from("reportes").insert({
-        tipo, especie: estado.especie,
-        nombre: buscada ? vacio($("#nombre").value) : null,
-        tamano: estado.tamano,
-        color: vacio($("#color").value),
-        descripcion: vacio($("#descripcion").value),
-        contacto: vacio($("#contacto").value),
+        tipo, especie: e.especie,
+        nombre: pideNombre ? vacio(e.nombre) : null,
+        tamano: e.tamano,
+        color: e.colores.map(nombreColor).join(", ") || null,
+        descripcion: vacio(e.descripcion),
+        contacto: vacio(e.contacto),
         localidad, localidad_busqueda: normalizar(localidad),
         lat, lng,
-        foto_url: urls[0], fotos_extra: urls.slice(1)
+        foto_url: urls[0], fotos_extra: urls.slice(1),
+        sexo: e.sexo,
+        edad: esAdopcion ? vacio(e.edad) : null,
+        raza: e.especie === "otro" ? vacio(e.queAnimal) : esBuscada ? vacio(e.raza) : null,
+        castrado: esAdopcion ? e.castrado : null,
+        vacunado: esAdopcion ? e.vacunado : null,
+        desparasitado: esAdopcion ? e.desparasitado : null,
+        lo_tiene: esVisto ? e.loTiene : null,
+        colores: e.colores, senas: e.senas
       });
       if (error) throw error;
-      avisar(buscada ? "Publicado. ¡Ojalá vuelva pronto!" : "¡Publicado! Gracias por ayudar.");
+      avisar(esBuscada ? "Publicado. ¡Ojalá vuelva pronto!" : esAdopcion ? "Publicado. ¡Ojalá encuentre familia pronto!" : "¡Publicado! Gracias por ayudar.");
       cerrarModal(); cargar();
-    } catch (e) {
-      $("#errorForm").textContent = "No se pudo publicar: " + (e.message || e);
-      boton.textContent = "Publicar"; validar();
+    } catch (err) {
+      e.enviando = false; e.error = "No se pudo publicar: " + (err.message || err); actualizarBotones();
     }
-  });
+  }
+
+  pintar();
+}
+
+// ===================== Seguir mascotas y novedades =====================
+let seguidos = new Set();
+let reportesSeguidos = [];
+let novedades = { seguidos: [], cerca: [], desde: 0 };
+
+async function cargarSeguidos() {
+  if (!usuario) { seguidos = new Set(); reportesSeguidos = []; calcularNovedades(); return; }
+  const { data, error } = await sb.from("seguimientos").select("reporte_id");
+  seguidos = new Set(error ? [] : data.map(x => x.reporte_id));
+  await traerSeguidos();
+}
+async function traerSeguidos() {
+  const ids = [...seguidos];
+  if (!ids.length) { reportesSeguidos = []; calcularNovedades(); return; }
+  const { data } = await sb.from("reportes").select("*").in("id", ids).order("actualizado_en", { ascending: false });
+  reportesSeguidos = data || [];
+  calcularNovedades();
+}
+const aMilis = (iso) => iso ? new Date(iso).getTime() : 0;
+function calcularNovedades() {
+  // Lo nuevo cerca y los cambios en lo que seguís, desde la última vez que miraste (máx. 3 días)
+  let ultima = 0;
+  try { ultima = +(localStorage.getItem("ultimaVistaNovedades") || 0); } catch (e) {}
+  const desde = Math.max(ultima, Date.now() - 3 * 864e5);
+  const base = miPunto || (mapa.getZoom() >= 11 ? [mapa.getCenter().lat, mapa.getCenter().lng] : null);
+  const cerca = reportes.filter(r => aMilis(r.creado_en) > desde && (!usuario || r.usuario_id !== usuario.id)
+    && (!base || mapa.distance(base, [r.lat, r.lng]) <= 5000));
+  const cambios = reportesSeguidos.filter(r => aMilis(r.actualizado_en) > desde);
+  novedades = { seguidos: cambios, cerca, desde };
+  const n = cambios.length + cerca.length;
+  for (const el of [$("#contadorMenu"), $("#contadorNovedades")]) { el.hidden = !n; el.textContent = n > 99 ? "99+" : n; }
+}
+
+async function seguir(r, boton) {
+  if (!usuario) {
+    abrirModal(`<div class="cabecera"><h2>Seguir este caso</h2>${botonCerrar}</div>
+      <p class="sub">Entrá con tu cuenta de Google para seguir mascotas y ver sus novedades, acá y en la app.</p>
+      <button class="boton" data-accion="entrar">Iniciar sesión con Google</button>`);
+    return;
+  }
+  const ya = seguidos.has(r.id);
+  boton.disabled = true;
+  const { error } = ya
+    ? await sb.from("seguimientos").delete().eq("reporte_id", r.id)
+    : await sb.from("seguimientos").insert({ reporte_id: r.id });
+  boton.disabled = false;
+  if (error && error.code !== "23505") return avisar("No se pudo: " + error.message);
+  if (ya) seguidos.delete(r.id); else seguidos.add(r.id);
+  boton.innerHTML = textoSeguir(r);
+  avisar(ya ? "Dejaste de seguirlo" : "Te avisamos si hay novedades");
+  traerSeguidos();
+}
+const CAMPANA = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>`;
+const textoSeguir = (r) => seguidos.has(r.id) ? `${CAMPANA}&nbsp;Siguiendo · tocá para dejar de seguir` : `${CAMPANA}&nbsp;Seguir este caso`;
+
+function abrirNovedades() {
+  calcularNovedades();
+  const { desde, cerca } = novedades;
+  const textoCambio = (r) => r.estado === "adoptado" ? `${titulo(r)} encontró hogar` : r.estado === "en_casa" ? `${titulo(r)} volvió a casa` : `Hay novedades de ${titulo(r)}`;
+  const filaSeguido = (r) => {
+    const foto = fotoSegura(r.foto_url);
+    const nuevo = aMilis(r.actualizado_en) > desde;
+    return `<button class="fila" data-id="${esc(r.id)}">
+      ${foto ? `<img src="${esc(foto)}" alt="" loading="lazy">` : `<img alt="">`}
+      <span><span class="etiqueta ${etiqueta(r)[1]}">${esc(etiqueta(r)[0])}</span>${nuevo ? `<span class="etiqueta et-nuevo">Nuevo</span>` : ""}
+      <strong>${esc(nuevo ? textoCambio(r) : titulo(r))}</strong><span class="sub" style="font-size:14px">${esc(subtitulo(r))}</span></span></button>`;
+  };
+  const html = !usuario
+    ? `<p class="sub" style="margin-top:10px">Entrá con tu cuenta de Google para seguir mascotas y ver sus novedades.</p><button class="boton" data-accion="entrar">Iniciar sesión con Google</button>`
+    : reportesSeguidos.length ? `<div class="seccion">MASCOTAS QUE SEGUÍS</div>` + reportesSeguidos.map(filaSeguido).join("")
+    : `<p class="sub" style="margin-top:10px">Todavía no seguís ninguna. En la ficha de un aviso tocá "Seguir este caso".</p>`;
+  abrirModal(`<div class="cabecera"><h2>Novedades</h2>${botonCerrar}</div>${html}
+    <div class="seccion">${miPunto ? "NUEVOS CERCA TUYO" : "NUEVOS EN LA ZONA DEL MAPA"}</div>
+    ${cerca.length ? cerca.map(fila).join("") : `<p class="sub" style="margin-top:8px">No hay avisos nuevos desde tu última visita.</p>`}`);
+  conectarFilas([...reportesSeguidos, ...cerca]);
+  try { localStorage.setItem("ultimaVistaNovedades", String(Date.now())); } catch (e) {}
+  setTimeout(calcularNovedades, 0);
 }
 
 // ===================== Botones =====================
@@ -958,6 +1281,7 @@ document.addEventListener("click", (e) => {
   if (a === "buscar") abrirBuscar();
   else if (a === "mias") abrirMias();
   else if (a === "encasa") abrirEnCasa();
+  else if (a === "novedades") abrirNovedades();
   else if (a === "entrar") entrar();
   else if (a === "salir") sb.auth.signOut().then(() => avisar("Sesión cerrada"));
   else if (a === "eliminarCuenta") eliminarCuenta();
