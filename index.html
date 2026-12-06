@@ -353,6 +353,16 @@ async function entrar() {
 
 // ===================== Mapa =====================
 const mapa = L.map("mapa", { zoomControl: false }).setView([-38.4, -63.6], 4); // Argentina completa
+// Si ya usaste la web, arranca donde dejaste el mapa.
+try {
+  const v = JSON.parse(localStorage.getItem("vistaMapa") || "null");
+  if (v && isFinite(v.lat) && isFinite(v.lng) && isFinite(v.z)) mapa.setView([v.lat, v.lng], v.z);
+} catch (e) {}
+mapa.on("moveend", () => {
+  try { const c = mapa.getCenter(); localStorage.setItem("vistaMapa", JSON.stringify({ lat: c.lat, lng: c.lng, z: mapa.getZoom() })); } catch (e) {}
+});
+let movidoAMano = false;
+mapa.on("dragstart", () => { movidoAMano = true; });
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 19,
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
@@ -511,6 +521,7 @@ function ubicarme(centrar = true) {
   if (seguimiento !== null) navigator.geolocation.clearWatch(seguimiento);
   let mejor = Infinity;
   let primera = true;
+  if (centrar) movidoAMano = false;
   avisar("Buscando tu ubicación…");
 
   // Escucha la ubicación unos segundos y se queda con la más precisa
@@ -518,6 +529,13 @@ function ubicarme(centrar = true) {
     const precision = p.coords.accuracy; // en metros
     if (precision >= mejor) return;
     mejor = precision;
+    // En una PC la primera estimación sale de la conexión a internet y puede errar por cientos de km
+    // (por ejemplo, ubicarte en Buenos Aires estando en Córdoba). Esa no se usa.
+    if (precision > 20000) {
+      if (primera) avisar("No pudimos saber bien dónde estás. Mové el mapa hasta tu zona: la próxima vez arranca ahí.");
+      primera = false;
+      return;
+    }
     miPunto = [p.coords.latitude, p.coords.longitude];
 
     if (marcaYo) marcaYo.remove();
@@ -525,7 +543,7 @@ function ubicarme(centrar = true) {
     marcaYo = L.marker(miPunto, { icon: L.divIcon({ className: "", html: '<div class="yo"></div>', iconSize: [30, 30], iconAnchor: [15, 15] }), interactive: false }).addTo(mapa);
     circuloPrecision = L.circle(miPunto, { radius: precision, color: "#4C8DF6", weight: 1, fillOpacity: 0.08, interactive: false }).addTo(mapa);
 
-    if (centrar) {
+    if (centrar && !movidoAMano) {
       if (precision > 2000) mapa.fitBounds(circuloPrecision.getBounds());
       else mapa.setView(miPunto, precision > 300 ? 15 : 17);
     }
